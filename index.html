@@ -135,6 +135,20 @@
     font-size:20px;font-weight:740;letter-spacing:-.3px;text-align:center;
   }
   .result span{color:var(--muted);font-size:13px;font-weight:500;display:block;margin-bottom:2px}
+
+  .entry{
+    display:block;text-decoration:none;color:inherit;
+    margin-top:16px;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .entry:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(24,32,64,.09)}
+  .entry-pad{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .entry-title{font-size:16px;font-weight:700;letter-spacing:-.2px}
+  .entry-sub{margin-top:4px;font-size:13px;color:var(--muted)}
+  .entry-go{
+    flex:0 0 auto;font-size:13px;font-weight:650;color:#fff;
+    background:var(--ds);border-radius:999px;padding:9px 18px;
+  }
 </style>
 </head>
 <body>
@@ -216,6 +230,20 @@
       </details>
     </div>
   </div>
+
+  <a class="artifact entry" href="menu.html">
+    <div class="art-bar">
+      <b>来家里吃饭</b>
+      <span>32 道家宴</span>
+    </div>
+    <div class="pad entry-pad">
+      <div>
+        <div class="entry-title">今天想吃什么，勾上就行</div>
+        <div class="entry-sub">32 道家常菜，选完生成点菜单，直接发给主厨</div>
+      </div>
+      <div class="entry-go">去点菜 →</div>
+    </div>
+  </a>
 </div>
 
 <script>
