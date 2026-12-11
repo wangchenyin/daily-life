@@ -6,67 +6,172 @@ body.poster{background:var(--paper)}.poster main{max-width:none;width:1080px;pad
 const all=[...document.querySelectorAll('.dish input')], count=document.querySelector('#count'), review=document.querySelector('#review'), modal=document.querySelector('#modal'), list=document.querySelector('#orderlist'), note=document.querySelector('#note'), feedback=document.querySelector('#feedback'), fallback=document.querySelector('#fallback');
 const selected=()=>all.filter(x=>x.checked);function update(){count.textContent=selected().length;review.disabled=!selected().length}all.forEach(x=>x.addEventListener('change',update));document.querySelector('#clear').onclick=()=>{all.forEach(x=>x.checked=false);update()};review.onclick=()=>{list.textContent=selected().map((x,i)=>`${i+1}. ${x.value}`).join('\n');feedback.textContent='';fallback.hidden=true;modal.showModal()};document.querySelector('#back').onclick=()=>modal.close();document.querySelector('#copy').onclick=async()=>{const text='来家里吃饭！我的点菜单（'+selected().length+'道）\n'+list.textContent+'\n备注：'+(note.value.trim()||'无');try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(text);feedback.textContent='已复制，去微信发给主厨吧！'}catch(e){fallback.hidden=false;fallback.value=text;fallback.focus();fallback.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}feedback.textContent=ok?'已复制，去微信发给主厨吧！':'请长按或全选下方文字，手动复制。'}};update();</script>
 <script>
-/* ===== 点菜增强：生成可分享的点菜链接 / 打开链接自动还原 ===== */
+/* ===== 点菜增强：把点菜单存成一张图片 ===== */
 (function(){
   var all = [].slice.call(document.querySelectorAll('.dish input'));
   var modal = document.querySelector('#modal');
-  var list = document.querySelector('#orderlist');
   var note = document.querySelector('#note');
   var feedback = document.querySelector('#feedback');
   var actions = modal ? modal.querySelector('.actions') : null;
   if(!all.length || !actions) return;
 
   function sel(){ return all.filter(function(x){ return x.checked; }); }
-  function byId(id){ return all.filter(function(x){ return x.dataset.id === id; })[0]; }
 
-  /* 追加“复制点菜链接”按钮 */
-  var linkBtn = document.createElement('button');
-  linkBtn.className = 'primary';
-  linkBtn.type = 'button';
-  linkBtn.textContent = '复制点菜链接';
-  actions.appendChild(linkBtn);
+  var imgBtn = document.createElement('button');
+  imgBtn.className = 'primary';
+  imgBtn.type = 'button';
+  imgBtn.textContent = '存成图片';
+  actions.appendChild(imgBtn);
 
-  function makeUrl(){
-    var ids = sel().map(function(x){ return x.dataset.id; });
-    var h = '#order=' + ids.join(',');
-    var n = (note && note.value.trim()) ? note.value.trim() : '';
-    if(n) h += '&note=' + encodeURIComponent(n);
-    return location.href.split('#')[0] + h;
+  function roundRect(g,x,y,w,h,r){
+    g.beginPath();
+    g.moveTo(x+r,y);
+    g.arcTo(x+w,y,x+w,y+h,r);
+    g.arcTo(x+w,y+h,x,y+h,r);
+    g.arcTo(x,y+h,x,y,r);
+    g.arcTo(x,y,x+w,y,r);
+    g.closePath();
   }
 
-  linkBtn.onclick = function(){
-    var url = makeUrl();
-    function done(ok){
-      feedback.textContent = ok
-        ? '点菜链接已复制，发给主厨打开就能看到你点的菜。'
-        : '复制失败，下面是链接，长按全选复制：';
-      if(!ok){
-        var fb = document.querySelector('#fallback');
-        if(fb){ fb.hidden = false; fb.value = url; fb.focus(); fb.select(); }
+  function wrap(g,text,maxW){
+    var lines=[],cur='';
+    for(var i=0;i<text.length;i++){
+      var ch=text[i];
+      if(ch==='\n'){ lines.push(cur); cur=''; continue; }
+      if(g.measureText(cur+ch).width>maxW){ lines.push(cur); cur=ch; }
+      else cur+=ch;
+    }
+    if(cur) lines.push(cur);
+    return lines;
+  }
+
+  function draw(items,noteText){
+    var W=750,PAD=46,rowH=52;
+    var probe=document.createElement('canvas').getContext('2d');
+    probe.font='500 28px "PingFang SC","Microsoft YaHei",sans-serif';
+    var noteLines = noteText ? wrap(probe,noteText,W-PAD*2-56) : [];
+
+    var headerH=244, footerH=108;
+    var noteBlock = noteText ? (72+noteLines.length*40) : 0;
+    var H = headerH + items.length*rowH + noteBlock + footerH + PAD;
+
+    var dpr=2;
+    var c=document.createElement('canvas');
+    c.width=W*dpr; c.height=H*dpr;
+    var g=c.getContext('2d');
+    g.scale(dpr,dpr);
+
+    g.fillStyle='#fffaf0'; g.fillRect(0,0,W,H);
+    g.strokeStyle='#246343'; g.lineWidth=3;
+    roundRect(g,14,14,W-28,H-28,26); g.stroke();
+
+    var y=66;
+    g.fillStyle='#df493b';
+    g.beginPath(); g.arc(PAD+6,y-1,6,0,Math.PI*2); g.fill();
+    g.fillStyle='#246343';
+    g.font='800 22px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.textBaseline='middle';
+    g.fillText('来家里吃饭 · 32 道家宴',PAD+24,y-1);
+
+    y+=58;
+    g.fillStyle='#df493b';
+    g.font='900 52px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText('今天想吃这些 ♡',PAD,y);
+
+    y+=48;
+    g.strokeStyle='#e2dacb'; g.lineWidth=2;
+    g.beginPath(); g.moveTo(PAD,y); g.lineTo(W-PAD,y); g.stroke();
+
+    y+=36;
+    items.forEach(function(name,i){
+      g.textBaseline='middle';
+      g.fillStyle='#a7b3ab';
+      g.font='800 22px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.fillText(('0'+(i+1)).slice(-2),PAD,y);
+      g.fillStyle='#263c30';
+      g.font='600 30px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.fillText(name,PAD+58,y);
+      y+=rowH;
+    });
+
+    if(noteText){
+      y+=10;
+      var bh=46+noteLines.length*40;
+      g.fillStyle='rgba(245,215,109,.6)';
+      roundRect(g,PAD,y,W-PAD*2,bh,16); g.fill();
+      g.textBaseline='top';
+      g.fillStyle='#7d6b1c';
+      g.font='800 21px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.fillText('备注',PAD+24,y+16);
+      g.fillStyle='#3d3a22';
+      g.font='500 28px "PingFang SC","Microsoft YaHei",sans-serif';
+      noteLines.forEach(function(l,i){ g.fillText(l,PAD+24,y+52+i*40); });
+      y+=bh+24;
+    }
+
+    var d=new Date();
+    var ds=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+    g.textBaseline='middle';
+    g.fillStyle='#a7b3ab';
+    g.font='600 22px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText(ds+' · 共 '+items.length+' 道',PAD,H-58);
+    g.fillStyle='#246343';
+    g.font='800 24px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.textAlign='right';
+    g.fillText('等你开饭 ♡',W-PAD,H-58);
+    g.textAlign='left';
+
+    return c;
+  }
+
+  function save(blob,name){
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+    feedback.textContent='图片已保存，去微信里发给主厨吧。';
+  }
+
+  imgBtn.onclick=function(){
+    var items=sel().map(function(x){ return x.value; });
+    if(!items.length){ feedback.textContent='先勾几道菜吧。'; return; }
+    var noteText=(note&&note.value.trim())||'';
+    feedback.textContent='正在生成图片…';
+
+    var c=draw(items,noteText);
+    var name='点菜单-'+items.length+'道.png';
+    c.toBlob(function(blob){
+      if(!blob){ feedback.textContent='生成失败，换个浏览器试试。'; return; }
+      var file=null;
+      try{ file=new File([blob],name,{type:'image/png'}); }catch(e){}
+      if(file && navigator.canShare && navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:'点菜单'}).then(function(){
+          feedback.textContent='已调起分享，选微信发给主厨。';
+        },function(){ save(blob,name); });
+      }else{
+        save(blob,name);
       }
-    }
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(url).then(function(){ done(true); }, function(){ done(false); });
-    }else{
-      done(false);
-    }
+    },'image/png');
   };
 
-  /* 打开带 #order= 的链接时自动还原 */
-  function restore(){
-    var h = location.hash.replace(/^#/, '');
-    if(!h || h.indexOf('order=') < 0) return;
-    var m = h.match(/order=([0-9,]*)&?/);
-    var ids = m && m[1] ? m[1].split(',').filter(Boolean) : [];
+  /* 静默兼容：#order= 链接仍能还原菜单 */
+  (function(){
+    var h=location.hash.replace(/^#/,'');
+    if(!h||h.indexOf('order=')<0) return;
+    var m=h.match(/order=([0-9,]*)&?/);
+    var ids=m&&m[1]?m[1].split(',').filter(Boolean):[];
     if(!ids.length) return;
-    all.forEach(function(x){ x.checked = ids.indexOf(x.dataset.id) >= 0; });
-    var nm = h.match(/note=([^&]*)/);
-    if(nm && nm[1] && note) note.value = decodeURIComponent(nm[1].replace(/\+/g, ' '));
+    all.forEach(function(x){ x.checked=ids.indexOf(x.dataset.id)>=0; });
+    var nm=h.match(/note=([^&]*)/);
+    if(nm&&nm[1]&&note) note.value=decodeURIComponent(nm[1].replace(/\+/g,' '));
     all.forEach(function(x){ x.dispatchEvent(new Event('change')); });
-    var review = document.querySelector('#review');
-    if(review && !review.disabled) review.click();
-  }
-  restore();
+    var review=document.querySelector('#review');
+    if(review&&!review.disabled) review.click();
+  })();
 })();
 </script>
+
 </body></html>
